@@ -1,11 +1,15 @@
 """
 PP ERP — Application configuration.
 Production-safe: env-based; DEBUG=false by default; CORS from CORS_ORIGINS (required in prod).
+SECRET_KEY must be set (non-default) when DEBUG is false.
 """
 from functools import lru_cache
 from typing import Optional
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEFAULT_SECRET_PLACEHOLDER = "change-me-in-production-use-long-random-string"
 
 
 class Settings(BaseSettings):
@@ -37,7 +41,7 @@ class Settings(BaseSettings):
     amqp_url: Optional[str] = None
 
     # Auth
-    secret_key: str = "change-me-in-production-use-long-random-string"
+    secret_key: str = _DEFAULT_SECRET_PLACEHOLDER
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
 
@@ -46,6 +50,18 @@ class Settings(BaseSettings):
     tenant_header_id: str = "X-Tenant-ID"
     default_tenant_slug: Optional[str] = None
     default_tenant_id: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _validate_secret_key_in_production(self) -> "Settings":
+        """Refuse to start in production if SECRET_KEY is missing or still the default."""
+        if not self.debug and (
+            not self.secret_key or self.secret_key.strip() == _DEFAULT_SECRET_PLACEHOLDER
+        ):
+            raise ValueError(
+                "SECRET_KEY must be set to a non-default value when DEBUG is false. "
+                "Set SECRET_KEY in your environment or .env."
+            )
+        return self
 
     @property
     def cors_origins_list(self) -> list[str]:

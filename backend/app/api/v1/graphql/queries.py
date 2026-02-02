@@ -10,6 +10,9 @@ from typing import Optional
 from sqlalchemy import select
 from strawberry.types import Info
 
+# Cap list query size for safety (resolvers clamp user-provided limit to this)
+MAX_PAGE_SIZE = 200
+
 from app.api.v1.graphql.types import (
     TenantType,
     PartyType,
@@ -210,6 +213,7 @@ async def get_parties(
     limit: int = 50,
     offset: int = 0,
 ) -> list[PartyType]:
+    limit = min(limit, MAX_PAGE_SIZE)
     tenant_id = get_tenant_id()
     factory = get_async_session_factory()
     async with factory() as session:
@@ -249,6 +253,7 @@ async def get_transactions(
     limit: int = 50,
     offset: int = 0,
 ) -> list[TransactionType]:
+    limit = min(limit, MAX_PAGE_SIZE)
     tenant_id = get_tenant_id()
     factory = get_async_session_factory()
     async with factory() as session:
@@ -290,6 +295,7 @@ async def get_products(
     limit: int = 50,
     offset: int = 0,
 ) -> list[ProductType]:
+    limit = min(limit, MAX_PAGE_SIZE)
     tenant_id = get_tenant_id()
     factory = get_async_session_factory()
     async with factory() as session:

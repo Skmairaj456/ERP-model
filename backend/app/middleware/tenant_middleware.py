@@ -23,10 +23,13 @@ class TenantResolutionMiddleware(BaseHTTPMiddleware):
     When DB unavailable, treat X-Tenant-Slug: acme as demo tenant.
     """
 
-    skip_paths = ("/health", "/docs", "/redoc", "/openapi.json", "/api/v1/db-status")
+    skip_paths = ("/", "/health", "/docs", "/redoc", "/openapi.json", "/api/v1/db-status")
 
     async def dispatch(self, request: Request, call_next):
-        if any(request.url.path.startswith(p) for p in self.skip_paths):
+        # Exact match for root; prefix match for the rest (so "/" does not match all paths)
+        if request.url.path == "/" or any(
+            request.url.path.startswith(p) for p in self.skip_paths if p != "/"
+        ):
             return await call_next(request)
 
         if not get_db_available():

@@ -10,6 +10,7 @@ from typing import AsyncGenerator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
 from strawberry.fastapi import GraphQLRouter
 
 from app.api.v1.graphql.schema import schema
@@ -95,10 +96,14 @@ def create_app() -> FastAPI:
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 
+    def get_graphql_context(request: Request) -> dict:
+        """Pass real request into GraphQL context so resolvers can access it safely."""
+        return {"request": request}
+
     graphql_app = GraphQLRouter(
         schema,
         path=settings.graphql_path,
-        context_getter=lambda: {"request": None},
+        context_getter=get_graphql_context,
     )
     app.include_router(graphql_app, prefix=settings.api_v1_prefix)
 
