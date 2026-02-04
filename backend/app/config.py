@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     # Database (PostgreSQL)
     database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/pp_erp"
     database_echo: bool = False
+    database_ssl: bool = False  # Set True for Supabase / hosted PostgreSQL (SSL required)
 
     # CORS — production: set CORS_ORIGINS to your frontend origin(s)
     cors_origins: str = ""  # Comma-separated; empty in prod means use CORS_ORIGINS env

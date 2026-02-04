@@ -2,6 +2,7 @@
 PP ERP — Async SQLAlchemy engine and session factory.
 Tenant context is set per-request; session uses it for scoping.
 """
+import ssl
 from collections.abc import AsyncGenerator
 from contextvars import ContextVar
 from typing import Optional
@@ -44,12 +45,20 @@ def get_engine():
     global _engine
     if _engine is None:
         settings = get_settings()
+        # Supabase pooler requires SSL; use context that skips cert verify (pooler chain)
+        connect_args = {}
+        if getattr(settings, "database_ssl", False):
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            connect_args["ssl"] = ctx
         _engine = create_async_engine(
             settings.database_url,
             echo=settings.database_echo,
             pool_pre_ping=True,
             pool_size=10,
             max_overflow=20,
+            connect_args=connect_args if connect_args else {},
         )
     return _engine
 

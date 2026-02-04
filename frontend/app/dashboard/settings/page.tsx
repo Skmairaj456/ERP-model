@@ -28,7 +28,7 @@ export default function SettingsPage() {
     <>
       <AppHeader title="Settings" description="Organization and application settings" />
       <div className="flex-1 space-y-8 p-8">
-        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Settings" }]} />
+        <Breadcrumbs items={[{ label: "Home", href: "/dashboard" }, { label: "Settings" }]} />
 
         <Card>
           <CardHeader>
@@ -38,7 +38,7 @@ export default function SettingsPage() {
             <p>
               Multi-tenant organization is identified by <strong>tenant slug</strong> (e.g. <code className="rounded bg-slate-100 px-1">acme</code>).
               Change organization from the top bar switcher or manage tenants from the{" "}
-              <Link href="/tenants" className="font-medium text-slate-900 underline hover:no-underline">
+              <Link href="/dashboard/tenants" className="font-medium text-slate-900 underline hover:no-underline">
                 Tenants
               </Link>{" "}
               page.

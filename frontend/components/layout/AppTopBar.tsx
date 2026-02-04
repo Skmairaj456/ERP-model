@@ -1,12 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { useTenant } from "@/context/TenantContext";
 
 export function AppTopBar() {
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const { tenantSlug, setTenantSlug } = useTenant();
+
+  const handleSignOut = () => {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem("pp_erp_token");
+      window.sessionStorage.removeItem("pp_erp_tenant");
+    }
+    setTenantSlug(null);
+    router.push("/");
+  };
 
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b border-slate-200/80 bg-white/80 px-6 backdrop-blur-md">
@@ -36,7 +47,7 @@ export function AppTopBar() {
           }
           items={[
             { label: "acme (demo)", onClick: () => setTenantSlug("acme") },
-            { label: "View all tenants", href: "/tenants" },
+            { label: "View all tenants", href: "/dashboard/tenants" },
           ]}
         />
       </div>
@@ -50,9 +61,9 @@ export function AppTopBar() {
         }
         items={[
           { label: "Profile", href: "#" },
-          { label: "Settings", href: "/settings" },
+          { label: "Settings", href: "/dashboard/settings" },
           { divider: true },
-          { label: "Sign out", onClick: () => {} },
+          { label: "Sign out", onClick: handleSignOut },
         ]}
       />
     </header>

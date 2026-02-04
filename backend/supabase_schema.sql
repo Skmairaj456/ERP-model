@@ -19,7 +19,24 @@ CREATE TABLE IF NOT EXISTS tenant (
 CREATE INDEX IF NOT EXISTS idx_tenant_slug ON tenant(slug);
 
 -- =============================================================================
--- 2. party
+-- 2. app_user (per-tenant authentication)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS app_user (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id UUID NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+    email VARCHAR(256) NOT NULL,
+    password_hash VARCHAR(256) NOT NULL,
+    name VARCHAR(256),
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(email, tenant_id)
+);
+CREATE INDEX IF NOT EXISTS idx_app_user_tenant ON app_user(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_app_user_email ON app_user(email);
+
+-- =============================================================================
+-- 3. party
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS party (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

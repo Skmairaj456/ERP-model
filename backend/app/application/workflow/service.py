@@ -106,6 +106,20 @@ async def start_workflow(
     )
     session.add(instance)
     await session.flush()
+
+    # Link entity to workflow instance (e.g. Transaction.workflow_instance_id)
+    if entity_type == "transaction":
+        result = await session.execute(
+            select(Transaction).where(
+                Transaction.id == entity_id,
+                Transaction.tenant_id == tenant_id,
+            )
+        )
+        txn = result.scalar_one_or_none()
+        if txn:
+            txn.workflow_instance_id = instance.id
+            await session.flush()
+
     return instance
 
 

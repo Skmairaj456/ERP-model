@@ -8,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 
-from app.core.deps import get_db, require_tenant
+from app.core.deps import get_db, require_tenant, require_user
 from app.infrastructure.db.models.tenant import Tenant
+from app.infrastructure.db.models.user import User
 
 router = APIRouter(prefix="/tenants", tags=["tenants"])
 
@@ -27,8 +28,9 @@ class TenantResponse(BaseModel):
 @router.get("/me", response_model=TenantResponse)
 async def get_current_tenant(
     tenant: Tenant = Depends(require_tenant),
+    _user: User = Depends(require_user),
 ) -> TenantResponse:
-    """Return the tenant resolved from request (X-Tenant-Slug / X-Tenant-ID)."""
+    """Return the tenant for the current user (requires JWT)."""
     return TenantResponse.model_validate(tenant)
 
 
@@ -37,6 +39,7 @@ async def get_tenant_by_id(
     tenant_id: UUID,
     session: AsyncSession = Depends(get_db),
     current: Tenant = Depends(require_tenant),
+    _user: User = Depends(require_user),
 ) -> TenantResponse:
     """Return tenant by ID. Caller must be in same tenant (current.id == tenant_id)."""
     if current.id != tenant_id:

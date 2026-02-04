@@ -8,10 +8,33 @@ type NavItem = { href: string; label: string };
 type NavGroup = { title: string; items: NavItem[] };
 
 const navGroups: NavGroup[] = [
-  { title: "Home", items: [{ href: "/", label: "Dashboard" }] },
-  { title: "Organization", items: [{ href: "/tenants", label: "Tenants" }] },
-  { title: "Product", items: [{ href: "/erp-model", label: "ERP Model" }] },
-  { title: "Settings", items: [{ href: "/settings", label: "Settings" }] },
+  { title: "Home", items: [{ href: "/dashboard", label: "Dashboard" }] },
+  {
+    title: "Sales & CRM",
+    items: [
+      { href: "/dashboard/parties", label: "Parties" },
+      { href: "/dashboard/transactions", label: "Transactions" },
+      { href: "/dashboard/workflows", label: "Workflows" },
+    ],
+  },
+  {
+    title: "Product & Inventory",
+    items: [
+      { href: "/dashboard/products", label: "Products" },
+      { href: "/dashboard/inventory", label: "Inventory" },
+    ],
+  },
+  {
+    title: "Finance",
+    items: [{ href: "/dashboard/finance", label: "Finance" }],
+  },
+  {
+    title: "Organization",
+    items: [
+      { href: "/dashboard/tenants", label: "Tenants" },
+      { href: "/dashboard/erp-model", label: "ERP Model" },
+      { href: "/dashboard/settings", label: "Settings" }],
+  },
 ];
 
 const devLinks: NavItem[] = [

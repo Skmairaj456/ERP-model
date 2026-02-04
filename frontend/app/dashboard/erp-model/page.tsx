@@ -38,7 +38,7 @@ export default function ERPModelPage() {
         description="A better version of the Zoho ERP model — unified, workflow-first"
       />
       <div className="flex-1 space-y-8 p-8">
-        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "ERP Model" }]} />
+        <Breadcrumbs items={[{ label: "Home", href: "/dashboard" }, { label: "ERP Model" }]} />
 
         <Card>
           <CardHeader>

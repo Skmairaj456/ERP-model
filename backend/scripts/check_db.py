@@ -6,6 +6,7 @@ Uses .env DATABASE_URL; reports success or the exact error (e.g. DNS, auth).
 import asyncio
 import re
 import socket
+import ssl
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
@@ -18,12 +19,13 @@ import os
 os.chdir(_backend_dir)
 
 
-def get_dsn_from_env():
-    """Load DATABASE_URL from .env (same as app)."""
+def get_dsn_and_ssl():
+    """Load DATABASE_URL and DATABASE_SSL from .env (same as app)."""
     try:
         from app.config import get_settings
         settings = get_settings()
         url = settings.database_url
+        ssl = getattr(settings, "database_ssl", False)
     except Exception as e:
         print(f"Failed to load config: {e}")
         print("Make sure you run from the backend folder:  python scripts/check_db.py")
@@ -31,7 +33,10 @@ def get_dsn_from_env():
     # asyncpg wants postgresql:// (no +asyncpg)
     if url.startswith("postgresql+asyncpg://"):
         url = url.replace("postgresql+asyncpg://", "postgresql://", 1)
-    return url
+    # Supabase (direct + pooler) requires SSL
+    if "supabase" in url and not ssl:
+        ssl = True
+    return url, ssl
 
 
 def check_dns(host: str, port: int = 5432) -> str | None:
@@ -46,7 +51,7 @@ def check_dns(host: str, port: int = 5432) -> str | None:
 
 
 async def check_connection():
-    dsn = get_dsn_from_env()
+    dsn, use_ssl = get_dsn_and_ssl()
     parsed = urlparse(dsn)
     host = parsed.hostname or "localhost"
     port = parsed.port or 5432
@@ -57,6 +62,7 @@ async def check_connection():
     print("-" * 50)
     print(f"Host: {host}:{port}")
     print(f"DSN:  {safe_dsn}")
+    print(f"SSL:  {use_ssl}")
     print()
 
     # 1. DNS
@@ -74,8 +80,15 @@ async def check_connection():
         print("FAIL — asyncpg not installed. Run: pip install asyncpg")
         sys.exit(1)
 
+    # Supabase pooler uses a cert chain that fails default verify; use CERT_NONE
+    ssl_ctx = None
+    if use_ssl:
+        ssl_ctx = ssl.create_default_context()
+        ssl_ctx.check_hostname = False
+        ssl_ctx.verify_mode = ssl.CERT_NONE
+
     try:
-        conn = await asyncpg.connect(dsn)
+        conn = await asyncpg.connect(dsn, ssl=ssl_ctx)
         try:
             row = await conn.fetchrow(
                 "SELECT 1 AS ok, current_database() AS db, current_user AS usr"

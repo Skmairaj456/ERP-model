@@ -117,3 +117,15 @@ class WorkflowInstanceType:
     started_at: datetime
     updated_at: datetime
     completed_at: Optional[datetime] = None
+
+
+@strawberry.type
+class WorkflowInstanceHistoryType:
+    """Single history entry for a workflow transition (audit trail)."""
+    id: UUID
+    workflow_instance_id: UUID
+    from_state: str
+    to_state: str
+    event: str
+    actor_id: Optional[UUID] = None
+    created_at: datetime

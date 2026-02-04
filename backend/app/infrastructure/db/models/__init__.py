@@ -3,6 +3,7 @@ PP ERP — SQLAlchemy ORM models (unified data layer).
 Import all models here so Alembic and Base.metadata see them.
 """
 from app.infrastructure.db.models.tenant import Tenant
+from app.infrastructure.db.models.user import User
 from app.infrastructure.db.models.party import Party, PartyRoleModel
 from app.infrastructure.db.models.transaction import Transaction, TransactionLine
 from app.infrastructure.db.models.product import Product, Warehouse, Stock, StockMovement
@@ -19,6 +20,7 @@ from app.infrastructure.db.models.journal_line import JournalLine
 
 __all__ = [
     "Tenant",
+    "User",
     "Party",
     "PartyRoleModel",
     "Transaction",

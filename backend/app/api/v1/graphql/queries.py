@@ -21,6 +21,7 @@ from app.api.v1.graphql.types import (
     ProductType,
     WorkflowDefinitionType,
     WorkflowInstanceType,
+    WorkflowInstanceHistoryType,
 )
 from app.constants import DEMO_TENANT_ID as _DEMO_TENANT_ID
 from app.infrastructure.db.session import get_async_session_factory, get_tenant_id, get_db_available
@@ -32,7 +33,9 @@ from app.infrastructure.db.models import (
     Product,
     WorkflowDefinition,
     WorkflowInstance,
+    WorkflowInstanceHistory,
 )
+from app.application.workflow.service import get_allowed_events as get_allowed_events_service
 
 
 def _tenant_to_type(row: Tenant) -> TenantType:
@@ -148,6 +151,18 @@ def _workflow_inst_to_type(row: WorkflowInstance) -> WorkflowInstanceType:
         started_at=row.started_at,
         updated_at=row.updated_at,
         completed_at=row.completed_at,
+    )
+
+
+def _history_to_type(row: WorkflowInstanceHistory) -> WorkflowInstanceHistoryType:
+    return WorkflowInstanceHistoryType(
+        id=row.id,
+        workflow_instance_id=row.workflow_instance_id,
+        from_state=row.from_state,
+        to_state=row.to_state,
+        event=row.event,
+        actor_id=row.actor_id,
+        created_at=row.created_at,
     )
 
 
@@ -350,3 +365,41 @@ async def get_workflow_instance(
         result = await session.execute(q)
         row = result.scalar_one_or_none()
         return _workflow_inst_to_type(row) if row else None
+
+
+async def get_workflow_instance_history(
+    info: Info,
+    workflow_instance_id: UUID,
+) -> list[WorkflowInstanceHistoryType]:
+    """Return transition history for a workflow instance (audit trail)."""
+    tenant_id = get_tenant_id()
+    factory = get_async_session_factory()
+    async with factory() as session:
+        q = (
+            select(WorkflowInstanceHistory)
+            .where(
+                WorkflowInstanceHistory.workflow_instance_id == workflow_instance_id,
+            )
+            .order_by(WorkflowInstanceHistory.created_at.asc())
+        )
+        if tenant_id:
+            q = q.where(WorkflowInstanceHistory.tenant_id == tenant_id)
+        result = await session.execute(q)
+        rows = result.scalars().all()
+        return [_history_to_type(r) for r in rows]
+
+
+async def get_allowed_events(
+    info: Info,
+    workflow_instance_id: UUID,
+) -> list[str]:
+    """Return event names allowed from current workflow state (for UI / demo)."""
+    tenant_id = get_tenant_id()
+    factory = get_async_session_factory()
+    async with factory() as session:
+        return await get_allowed_events_service(
+            session,
+            workflow_instance_id,
+            actor_roles=None,
+            entity_snapshot=None,
+        )

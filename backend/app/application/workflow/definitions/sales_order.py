@@ -1,7 +1,8 @@
 """
-PP ERP — Sales Order workflow definition.
-States: draft → submitted → approved → invoiced | cancelled
-Transitions: submit, approve, reject, invoice, cancel
+PP ERP — Sales Order workflow definition (SALES ORDER → INVOICE).
+States: draft → submitted → approved → invoiced → paid | cancelled
+Transitions: submit, approve, generate_invoice, record_payment, cancel (reason in input).
+Rules: cannot invoice unless approved; cannot pay unless invoiced; cancel records reason in context.
 """
 from uuid import UUID
 
@@ -12,7 +13,7 @@ from app.infrastructure.db.models.workflow import WorkflowDefinition
 from app.application.workflow.schema import validate_definition
 
 SALES_ORDER_DEFINITION = {
-    "states": ["draft", "submitted", "approved", "invoiced", "cancelled"],
+    "states": ["draft", "submitted", "approved", "invoiced", "paid", "cancelled"],
     "initial_state": "draft",
     "transitions": [
         {"from": "draft", "to": "submitted", "event": "submit", "guard": "can_submit"},
@@ -26,8 +27,16 @@ SALES_ORDER_DEFINITION = {
         },
         {"from": "submitted", "to": "draft", "event": "reject", "guard": "can_approve"},
         {"from": "submitted", "to": "cancelled", "event": "cancel", "guard": None},
-        {"from": "approved", "to": "invoiced", "event": "invoice", "action": "create_invoice"},
+        {
+            "from": "approved",
+            "to": "invoiced",
+            "event": "generate_invoice",
+            "action": "create_invoice",
+        },
         {"from": "approved", "to": "cancelled", "event": "cancel", "guard": None},
+        {"from": "invoiced", "to": "paid", "event": "record_payment", "guard": None},
+        {"from": "invoiced", "to": "cancelled", "event": "cancel", "guard": None},
+        {"from": "paid", "to": "cancelled", "event": "cancel", "guard": None},
     ],
     "guards": {
         "can_submit": {"type": "min_amount", "field": "total_amount", "min": 0},

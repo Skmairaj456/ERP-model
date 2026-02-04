@@ -1,7 +1,7 @@
 """
-PP ERP — FastAPI dependencies for multi-tenancy and DB session.
+PP ERP — FastAPI dependencies for multi-tenancy, DB session, and auth.
 Use these in route handlers and GraphQL context.
-Tenant context is set by TenantResolutionMiddleware; these deps read from it.
+Tenant context is set by TenantResolutionMiddleware or by auth (JWT).
 When DB is unavailable, demo tenant (acme) is returned without hitting DB.
 """
 from collections.abc import AsyncGenerator
@@ -13,8 +13,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.constants import DEMO_TENANT_ID
+from app.core.auth import decode_access_token, get_sub_as_uuid
 from app.infrastructure.db.session import get_async_session_factory, get_db_available
 from app.infrastructure.db.models.tenant import Tenant
+from app.infrastructure.db.models.user import User
 from app.core.tenant import resolve_tenant, set_tenant_context, get_current_tenant_id
 
 # Demo tenant returned when DB is down and X-Tenant-Slug: acme is sent
@@ -85,3 +87,55 @@ async def require_tenant(
 def get_tenant_id_dep() -> UUID | None:
     """Return current tenant ID from context (no DB). For use in GraphQL resolvers."""
     return get_current_tenant_id()
+
+
+# ----- Auth (JWT) -----
+
+
+def _get_bearer_token(request: Request) -> str | None:
+    """Extract Bearer token from Authorization header."""
+    auth = request.headers.get("Authorization")
+    if not auth or not auth.startswith("Bearer "):
+        return None
+    return auth[7:].strip() or None
+
+
+async def get_current_user_optional(
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+) -> User | None:
+    """
+    Validate JWT and load current user. Returns None if no/invalid token.
+    When valid, sets tenant context from user's tenant so downstream deps see correct tenant.
+    """
+    token = _get_bearer_token(request)
+    if not token:
+        return None
+    payload = decode_access_token(token)
+    if not payload:
+        return None
+    user_id = get_sub_as_uuid(payload)
+    if not user_id:
+        return None
+    if not get_db_available():
+        return None
+    result = await session.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user or not user.is_active:
+        return None
+    # Set tenant context so require_tenant and others see the user's org
+    set_tenant_context(user.tenant_id)
+    return user
+
+
+async def require_user(
+    user: User | None = Depends(get_current_user_optional),
+) -> User:
+    """Dependency that raises 401 when no valid JWT / user. Use for auth-required routes."""
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Not authenticated. Provide a valid Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user

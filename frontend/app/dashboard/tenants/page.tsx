@@ -82,7 +82,7 @@ export default function TenantsPage() {
         description="List tenants (GraphQL) and load current tenant (REST)"
       />
       <div className="flex-1 space-y-8 p-8">
-        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Tenants" }]} />
+        <Breadcrumbs items={[{ label: "Home", href: "/dashboard" }, { label: "Tenants" }]} />
 
         <Card>
           <CardHeader>

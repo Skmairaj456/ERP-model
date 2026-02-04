@@ -6,6 +6,7 @@ import { config } from "./env";
 import type { ApiError } from "@/types/api";
 
 const BASE = config.apiUrl;
+const TOKEN_KEY = "pp_erp_token";
 
 export type RequestOptions = {
   tenantSlug?: string | null;
@@ -14,6 +15,11 @@ export type RequestOptions = {
   headers?: Record<string, string>;
 };
 
+function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.sessionStorage.getItem(TOKEN_KEY);
+}
+
 function getHeaders(tenantSlug?: string | null, extra?: Record<string, string>): HeadersInit {
   const h: Record<string, string> = {
     "Content-Type": "application/json",
@@ -21,6 +27,10 @@ function getHeaders(tenantSlug?: string | null, extra?: Record<string, string>):
   };
   if (tenantSlug?.trim()) {
     h["X-Tenant-Slug"] = tenantSlug.trim();
+  }
+  const token = getStoredToken();
+  if (token) {
+    h["Authorization"] = `Bearer ${token}`;
   }
   return h;
 }

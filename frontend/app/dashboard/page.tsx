@@ -126,7 +126,7 @@ export default function DashboardPage() {
               <CardTitle className="text-sm font-medium text-slate-500">Quick actions</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <Link href="/tenants">
+              <Link href="/dashboard/tenants">
                 <Button variant="primary" size="sm" className="w-full justify-center">
                   View tenants
                 </Button>
@@ -145,7 +145,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               <p className="text-sm text-slate-600">
-                <Link href="/settings" className="font-medium text-indigo-600 hover:text-indigo-700 hover:underline">
+                <Link href="/dashboard/settings" className="font-medium text-indigo-600 hover:text-indigo-700 hover:underline">
                   Settings
                 </Link>{" "}
                 · API URL, connectivity, preferences.
