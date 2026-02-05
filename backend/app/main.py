@@ -16,7 +16,9 @@ from strawberry.fastapi import GraphQLRouter
 from app.api.v1.graphql.schema import schema
 from app.api.v1.rest.router import api_router
 from app.config import get_settings
-from app.infrastructure.db.session import init_db, set_db_available
+from app.core.deps import get_current_user_from_request
+from app.core.tenant import set_tenant_context
+from app.infrastructure.db.session import get_async_session_factory, init_db, set_db_available
 from app.middleware.tenant_middleware import TenantResolutionMiddleware
 
 
@@ -96,9 +98,18 @@ def create_app() -> FastAPI:
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 
-    def get_graphql_context(request: Request) -> dict:
-        """Pass real request into GraphQL context so resolvers can access it safely."""
-        return {"request": request}
+    async def get_graphql_context(request: Request) -> dict:
+        """Build GraphQL context: request + current_user (with roles/permissions)."""
+        current_user = None
+        factory = get_async_session_factory()
+        async with factory() as session:
+            try:
+                current_user = await get_current_user_from_request(request, session)
+                if current_user:
+                    set_tenant_context(current_user.tenant_id)
+            finally:
+                await session.close()
+        return {"request": request, "current_user": current_user}
 
     graphql_app = GraphQLRouter(
         schema,

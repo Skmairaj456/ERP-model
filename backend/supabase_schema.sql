@@ -36,6 +36,42 @@ CREATE INDEX IF NOT EXISTS idx_app_user_tenant ON app_user(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_app_user_email ON app_user(email);
 
 -- =============================================================================
+-- 2b. role (per-tenant RBAC)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS role (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    tenant_id UUID NOT NULL REFERENCES tenant(id) ON DELETE CASCADE,
+    name VARCHAR(64) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(tenant_id, name)
+);
+CREATE INDEX IF NOT EXISTS idx_role_tenant ON role(tenant_id);
+
+-- =============================================================================
+-- 2c. user_role (user <-> role many-to-many)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS user_role (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    role_id UUID NOT NULL REFERENCES role(id) ON DELETE CASCADE,
+    UNIQUE(user_id, role_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_role_user ON user_role(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_role_role ON user_role(role_id);
+
+-- =============================================================================
+-- 2d. role_permission (role -> permission string)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS role_permission (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    role_id UUID NOT NULL REFERENCES role(id) ON DELETE CASCADE,
+    permission VARCHAR(128) NOT NULL,
+    UNIQUE(role_id, permission)
+);
+CREATE INDEX IF NOT EXISTS idx_role_permission_role ON role_permission(role_id);
+
+-- =============================================================================
 -- 3. party
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS party (

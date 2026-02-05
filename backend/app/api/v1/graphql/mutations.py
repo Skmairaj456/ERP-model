@@ -1,18 +1,19 @@
 """
 PP ERP — GraphQL workflow mutations.
 Exposes startWorkflow and fireTransition; tenant-aware; uses application workflow service.
+RBAC: workflow.start and workflow.fire enforced via context current_user.
 """
 from uuid import UUID
 from typing import Optional
 
 import strawberry
-from sqlalchemy import select
 from strawberry.types import Info
 
-from app.api.v1.graphql.types import WorkflowInstanceType, WorkflowInstanceHistoryType
+from app.api.v1.graphql.types import WorkflowInstanceType
+from app.application.auth.guards import require_permission
+from app.domain.auth.permissions import Permission
 from app.infrastructure.db.session import get_async_session_factory, get_tenant_id
 from app.infrastructure.db.models.workflow import WorkflowInstance
-from app.infrastructure.db.models.workflow_history import WorkflowInstanceHistory
 from app.application.workflow.service import (
     get_workflow_definition,
     start_workflow,
@@ -71,8 +72,11 @@ async def start_workflow_mutation(
 ) -> WorkflowInstanceType:
     """
     Start a workflow on an entity (e.g. sales_order on a transaction/order).
-    Tenant from context; workflow instance and entity link persisted.
+    Requires workflow.start permission. Tenant from context.
     """
+    current_user = info.context.get("current_user")
+    require_permission(current_user, Permission.WORKFLOW_START)
+
     tenant_id = get_tenant_id()
     if not tenant_id:
         raise WorkflowEngineError("Tenant required. Set X-Tenant-Slug or X-Tenant-ID header.")
@@ -106,8 +110,11 @@ async def fire_transition_mutation(
 ) -> WorkflowInstanceType:
     """
     Fire a transition event on a workflow instance.
-    Validates guards, runs actions, records history, emits events.
+    Requires workflow.fire permission. Validates guards, runs actions, records history.
     """
+    current_user = info.context.get("current_user")
+    require_permission(current_user, Permission.WORKFLOW_FIRE)
+
     tenant_id = get_tenant_id()
     if not tenant_id:
         raise WorkflowEngineError("Tenant required. Set X-Tenant-Slug or X-Tenant-ID header.")

@@ -14,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.constants import DEMO_TENANT_ID
 from app.core.auth import decode_access_token, get_sub_as_uuid
+from app.domain.auth.models import CurrentUser
+from app.application.auth.service import load_current_user
 from app.infrastructure.db.session import get_async_session_factory, get_db_available
 from app.infrastructure.db.models.tenant import Tenant
 from app.infrastructure.db.models.user import User
@@ -103,10 +105,10 @@ def _get_bearer_token(request: Request) -> str | None:
 async def get_current_user_optional(
     request: Request,
     session: AsyncSession = Depends(get_db),
-) -> User | None:
+) -> CurrentUser | None:
     """
-    Validate JWT and load current user. Returns None if no/invalid token.
-    When valid, sets tenant context from user's tenant so downstream deps see correct tenant.
+    Validate JWT and load current user with roles and permissions.
+    Returns None if no/invalid token. Sets tenant context when valid.
     """
     token = _get_bearer_token(request)
     if not token:
@@ -123,19 +125,56 @@ async def get_current_user_optional(
     user = result.scalar_one_or_none()
     if not user or not user.is_active:
         return None
-    # Set tenant context so require_tenant and others see the user's org
     set_tenant_context(user.tenant_id)
-    return user
+    current = await load_current_user(session, user)
+    return current
 
 
 async def require_user(
-    user: User | None = Depends(get_current_user_optional),
-) -> User:
-    """Dependency that raises 401 when no valid JWT / user. Use for auth-required routes."""
-    if user is None:
+    current_user: CurrentUser | None = Depends(get_current_user_optional),
+) -> CurrentUser:
+    """Dependency that raises 401 when no valid JWT. Returns CurrentUser with roles/permissions."""
+    if current_user is None:
         raise HTTPException(
             status_code=401,
             detail="Not authenticated. Provide a valid Bearer token.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return user
+    return current_user
+
+
+def require_permission_dep(permission: str):
+    """Dependency factory: require auth + permission. Use as Depends(require_permission_dep(Permission.X))."""
+
+    async def _inner(current_user: CurrentUser = Depends(require_user)) -> CurrentUser:
+        from app.application.auth.guards import require_permission
+        require_permission(current_user, permission)
+        return current_user
+
+    return _inner
+
+
+async def get_current_user_from_request(
+    request: Request,
+    session: AsyncSession,
+) -> CurrentUser | None:
+    """
+    Build CurrentUser from request (JWT) and session. For use in GraphQL context getter.
+    Does not set tenant context; caller may set it from current_user.tenant_id if needed.
+    """
+    token = _get_bearer_token(request)
+    if not token:
+        return None
+    payload = decode_access_token(token)
+    if not payload:
+        return None
+    user_id = get_sub_as_uuid(payload)
+    if not user_id:
+        return None
+    if not get_db_available():
+        return None
+    result = await session.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user or not user.is_active:
+        return None
+    return await load_current_user(session, user)

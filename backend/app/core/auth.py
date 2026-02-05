@@ -41,9 +41,11 @@ def create_access_token(
     sub: str,
     *,
     tenant_slug: str | None = None,
+    tenant_id: str | None = None,
     email: str | None = None,
+    roles: list[str] | None = None,
 ) -> str:
-    """Create JWT with sub (user id), optional tenant_slug and email."""
+    """Create JWT with sub (user id), tenant, email, and roles for RBAC."""
     settings = get_settings()
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=settings.access_token_expire_minutes
@@ -56,8 +58,12 @@ def create_access_token(
     }
     if tenant_slug is not None:
         payload["tenant_slug"] = tenant_slug
+    if tenant_id is not None:
+        payload["tenant_id"] = str(tenant_id)
     if email is not None:
         payload["email"] = email
+    if roles is not None:
+        payload["roles"] = roles
     return jwt.encode(
         payload,
         settings.secret_key,

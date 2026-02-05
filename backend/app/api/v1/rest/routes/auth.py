@@ -7,12 +7,14 @@ from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.auth.service import ensure_default_member_role, assign_user_to_role, get_user_role_names
 from app.core.auth import (
     create_access_token,
     hash_password,
     verify_password,
 )
 from app.core.deps import get_db, require_user
+from app.domain.auth.models import CurrentUser
 from app.infrastructure.db.models.tenant import Tenant
 from app.infrastructure.db.models.user import User
 
@@ -94,10 +96,13 @@ async def login(
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
+    roles = await get_user_role_names(session, user.id)
     token = create_access_token(
         sub=str(user.id),
         tenant_slug=tenant.slug,
+        tenant_id=str(tenant.id),
         email=user.email,
+        roles=roles,
     )
     return TokenResponse(access_token=token, tenant_slug=tenant.slug)
 
@@ -159,10 +164,16 @@ async def register(
     session.add(user)
     await session.flush()
 
+    member_role = await ensure_default_member_role(session, tenant.id)
+    await assign_user_to_role(session, user.id, member_role.id)
+
+    roles = await get_user_role_names(session, user.id)
     token = create_access_token(
         sub=str(user.id),
         tenant_slug=tenant.slug,
+        tenant_id=str(tenant.id),
         email=user.email,
+        roles=roles,
     )
     return TokenResponse(access_token=token, tenant_slug=tenant.slug)
 
@@ -170,16 +181,18 @@ async def register(
 @router.get("/me", response_model=UserMeResponse)
 async def get_current_user_me(
     session: AsyncSession = Depends(get_db),
-    user: User = Depends(require_user),
+    current_user: CurrentUser = Depends(require_user),
 ) -> UserMeResponse:
     """Return current authenticated user. Requires valid JWT."""
-    result = await session.execute(select(Tenant).where(Tenant.id == user.tenant_id))
-    tenant = result.scalar_one_or_none()
+    res_tenant = await session.execute(select(Tenant).where(Tenant.id == current_user.tenant_id))
+    tenant = res_tenant.scalar_one_or_none()
     tenant_slug = tenant.slug if tenant else ""
+    res_user = await session.execute(select(User).where(User.id == current_user.user_id))
+    user = res_user.scalar_one_or_none()
     return UserMeResponse(
-        id=str(user.id),
-        email=user.email,
-        name=user.name,
+        id=str(current_user.user_id),
+        email=current_user.email,
+        name=user.name if user else None,
         tenant_slug=tenant_slug,
-        is_active=user.is_active,
+        is_active=user.is_active if user else False,
     )
