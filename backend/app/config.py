@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     default_tenant_slug: Optional[str] = None
     default_tenant_id: Optional[str] = None
 
+    # Request ID & observability
+    request_id_header: str = "X-Request-ID"
+
+    # Rate limiting (in-memory; 0 = disabled)
+    rate_limit_per_minute: int = 0  # e.g. 120; 0 disables
+
     @model_validator(mode="after")
     def _validate_secret_key_in_production(self) -> "Settings":
         """Refuse to start in production if SECRET_KEY is missing or still the default."""

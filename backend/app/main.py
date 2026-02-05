@@ -19,7 +19,11 @@ from app.config import get_settings
 from app.core.deps import get_current_user_from_request
 from app.core.tenant import set_tenant_context
 from app.infrastructure.db.session import get_async_session_factory, init_db, set_db_available
-from app.middleware.tenant_middleware import TenantResolutionMiddleware
+from app.middleware import (
+    TenantResolutionMiddleware,
+    RequestIdLoggingMiddleware,
+    RateLimitMiddleware,
+)
 
 
 def _configure_logging() -> None:
@@ -95,6 +99,8 @@ def create_app() -> FastAPI:
     )
 
     app.add_middleware(TenantResolutionMiddleware)
+    app.add_middleware(RateLimitMiddleware)
+    app.add_middleware(RequestIdLoggingMiddleware)
 
     app.include_router(api_router, prefix=settings.api_v1_prefix)
 
